@@ -9,6 +9,9 @@ public:
 	MenuItemAlt(lv_obj_t* parent, const char* gifPath, const char* labelPath);
 	void setAltParams(const char* gifPathAlt, const char* labelPathAlt);
 
+	bool alt();
+	void restore();
+
 private:
 	const std::string gifPath;
 	const std::string labelPath;

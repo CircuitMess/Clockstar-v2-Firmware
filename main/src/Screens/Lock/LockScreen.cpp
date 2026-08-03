@@ -4,11 +4,20 @@
 #include "Services/Time.h"
 #include "Util/stdafx.h"
 #include "Screens/MainMenu/MainMenu.h"
+#include "Screens/CallScreen.h"
 #include "Services/SleepMan.h"
 #include "LV_Interface/FSLVGL.h"
 #include "LV_Interface/InputLVGL.h"
 
 LockScreen::LockScreen() : ts(*((Time*) Services.get(Service::Time))), phone(*((Phone*) Services.get(Service::Phone))), queue(24){
+	if(phone.getCall().category == Notif::Category::IncomingCall){
+		lv_async_call([](void* data){
+			auto scr = (LockScreen*) data;
+			scr->transition([](){ return std::make_unique<CallScreen>(); });
+		}, this);
+		return;
+	}
+
 	notifs.reserve(MaxNotifs);
 	notifIcons.reserve(MaxIconsCount);
 
@@ -39,6 +48,10 @@ void LockScreen::onStart(){
 }
 
 void LockScreen::onStop(){
+	if(main != nullptr){
+		lv_group_focus_obj(main);
+	}
+
 	Events::unlisten(&queue);
 	setSleep(false);
 }
@@ -50,29 +63,60 @@ void LockScreen::setSleep(bool en){
 }
 
 void LockScreen::prepare(){
+	if(main == nullptr) return;
+
 	lv_obj_scroll_to(rest, 0, 0, LV_ANIM_OFF);
 	lv_obj_scroll_to(*this, 0, 0, LV_ANIM_OFF);
-	lv_group_focus_obj(main);
 
-	locker->hide();
-	status->loop();
-	clock->loop();
+	if(locker != nullptr){
+		locker->hide();
+	}
+
+	if(status != nullptr){
+		status->loop();
+	}
+
+	if(clock != nullptr){
+		clock->loop();
+	}
+
 	updateTime(ts.getTime());
 	queue.reset();
 	updateNotifs();
+
+	if(phone.getMediaState() == MediaState::Stopped){
+		lv_obj_add_flag(*media, LV_OBJ_FLAG_HIDDEN);
+	}else{
+		mediaInfo(phone.getMedia());
+		media->setState(phone.getMediaState());
+		lv_obj_clear_flag(*media, LV_OBJ_FLAG_HIDDEN);
+	}
+
+	lv_group_focus_obj(main);
+	lv_obj_scroll_to_view(main, LV_ANIM_OFF);
 }
 
 void LockScreen::loop(){
-	locker->loop();
-	if(locker->t() >= 1){
+	if(locker != nullptr){
 		locker->loop();
-		transition([](){ return std::make_unique<MainMenu>(); });
-		return;
+		if(locker->t() >= 1){
+			locker->loop();
+			transition([](){ return std::make_unique<MainMenu>(); });
+			return;
+		}
 	}
 
-	status->loop();
+	if(status != nullptr){
+		status->loop();
+	}
 
-	clock->loop();
+	if(clock != nullptr){
+		clock->loop();
+	}
+
+	if(media != nullptr){
+		media->loop();
+	}
 
 	if(millis() - lastTimeUpdate > TimeUpdateInterval){
 		updateTime(ts.getTime());
@@ -96,11 +140,51 @@ void LockScreen::loop(){
 	}
 }
 
+void LockScreen::mediaState(MediaState state){
+	if(state == MediaState::Stopped){
+		if(media->isActive()){
+			media->deselect();
+		}
+		lv_obj_add_flag(*media, LV_OBJ_FLAG_HIDDEN);
+	}else{
+		media->setState(state);
+		lv_obj_clear_flag(*media, LV_OBJ_FLAG_HIDDEN);
+	}
+
+	if(state != MediaState::Stopped && (media->isActive() || lv_group_get_focused(inputGroup) == *media)) return;
+
+	lv_group_focus_obj(main);
+	lv_obj_scroll_to_view(main, LV_ANIM_OFF);
+}
+
+void LockScreen::mediaInfo(const MediaInfo& info){
+	media->setInfo(info);
+}
+
 void LockScreen::processInput(const Input::Data& evt){
+	if(main == nullptr) return;
+
+	if(media->isActive()){
+		if(evt.action == Input::Data::Press){
+			if(evt.btn == Input::Alt){
+				media->deselect();
+			}else if(evt.btn == Input::Select){
+				media->playPause();
+			}else if(evt.btn == Input::Up){
+				media->prev();
+			}else if(evt.btn == Input::Down){
+				media->next();
+			}
+		}
+		return;
+	}
+
 	if(evt.btn == Input::Alt && evt.action == Input::Data::Press && lv_group_get_focused(inputGroup) != main){
 		lv_group_focus_obj(main);
 		return;
 	}
+
+	if(lv_group_get_focused(inputGroup) != main) return;
 
 	if(evt.btn == Input::Select){
 		if(evt.action == Input::Data::Press){
@@ -116,13 +200,28 @@ void LockScreen::processInput(const Input::Data& evt){
 }
 
 void LockScreen::processEvt(const Phone::Event& evt){
+	if(main == nullptr) return;
+
 	if(evt.action == Phone::Event::Added || evt.action == Phone::Event::Changed){
 		auto notif = phone.getNotif(evt.data.addChgRem.id);
+		if(notif.category == Notif::Category::IncomingCall){
+			lv_async_call([](void* d){
+				auto scr = (LockScreen*) d;
+				scr->transition([](){ return std::make_unique<CallScreen>(); });
+			}, this);
+			return;
+		}
 		notifAdd(notif);
 	}else if(evt.action == Phone::Event::Removed){
 		notifRem(evt.data.addChgRem.id);
 	}else if(evt.action == Phone::Event::Cleared){
 		notifsClear();
+	}else if(evt.action == Phone::Event::MediaInfo){
+		mediaInfo(phone.getMedia());
+	}else if(evt.action == Phone::Event::MediaState){
+		mediaState(evt.data.mediaState);
+	}else if(evt.action == Phone::Event::Disconnected || evt.action == Phone::Event::MediaDisconnected){
+		mediaState(MediaState::Stopped);
 	}
 }
 
@@ -175,6 +274,7 @@ void LockScreen::notifAdd(const Notif& notif){
 		auto focused = lv_group_get_focused(inputGroup);
 		lv_obj_move_to_index(*item, 0);
 		lv_group_remove_all_objs(inputGroup);
+		lv_group_add_obj(inputGroup, *media);
 		lv_group_add_obj(inputGroup, main);
 		for(int j = 0; j < lv_obj_get_child_cnt(rest); ++j){
 			lv_group_add_obj(inputGroup, lv_obj_get_child(rest, j));
@@ -270,12 +370,17 @@ void LockScreen::updateTime(const tm& time){
 
 	snprintf(dateText, sizeof(dateText), "%s %d%s, %d", Months[time.tm_mon % 12], time.tm_mday, daySuff, 1900 + time.tm_year);
 
+	if(date == nullptr) return;
+
 	lv_label_set_text(date, dateText);
 }
 
 void LockScreen::buildUI(){
 	lv_obj_add_flag(*this, LV_OBJ_FLAG_SCROLLABLE);
 	lv_obj_set_flex_flow(*this, LV_FLEX_FLOW_COLUMN);
+
+	media = new MediaElement(*this);
+	lv_obj_add_flag(*media, LV_OBJ_FLAG_HIDDEN);
 
 	main = lv_obj_create(*this);
 	lv_obj_set_size(main, 128, 128);
@@ -328,11 +433,15 @@ void LockScreen::buildUI(){
 
 	lv_obj_add_flag(*this, LV_OBJ_FLAG_SCROLL_ONE);
 	lv_obj_set_scroll_snap_y(*this, LV_SCROLL_SNAP_START);
+	lv_obj_add_flag(*media, LV_OBJ_FLAG_SNAPPABLE);
 	lv_obj_add_flag(main, LV_OBJ_FLAG_SNAPPABLE);
 	lv_obj_add_flag(rest, LV_OBJ_FLAG_SNAPPABLE);
 
+	lv_group_add_obj(inputGroup, *media);
 	lv_group_add_obj(inputGroup, main);
 	lv_group_set_wrap(inputGroup, false);
+	lv_obj_add_flag(*media, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+	lv_obj_clear_flag(*media, LV_OBJ_FLAG_SCROLLABLE);
 	lv_obj_add_flag(main, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
 	lv_obj_clear_flag(main, LV_OBJ_FLAG_SCROLLABLE);
 }

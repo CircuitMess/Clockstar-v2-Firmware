@@ -47,7 +47,10 @@ void Sleep::sleep(std::function<void()> preWake){
 
 	Events::post(Facility::Sleep, Event { .action = Event::SleepOff });
 
-	preWake();
+	if(preWake){
+		preWake();
+	}
+
 	bl->fadeIn();
 
 	ESP_LOGI(TAG, "Slept for %lld us\n", sleepTime);

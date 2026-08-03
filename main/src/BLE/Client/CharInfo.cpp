@@ -1,7 +1,7 @@
 #include "../Client.h"
 #include <esp_log.h>
 
-static const char* TAG = "BLE::Client::CharInfo";
+static constexpr const char* TAG = "BLE::Client::CharInfo";
 
 BLE::Client::CharInfo::CharInfo(const Client* client, uint16_t hndl) : client(client), hndl(hndl){
 
@@ -10,6 +10,11 @@ BLE::Client::CharInfo::CharInfo(const Client* client, uint16_t hndl) : client(cl
 void BLE::Client::CharInfo::regForNotify(){
 	ESP_LOGV(TAG, "Registering for notify");
 	esp_ble_gattc_register_for_notify(client->iface.hndl, (uint8_t*) client->con.addr, hndl);
+}
+
+void BLE::Client::CharInfo::unregForNotify(){
+	ESP_LOGV(TAG, "Unregistering for notify");
+	esp_ble_gattc_unregister_for_notify(client->iface.hndl, (uint8_t*) client->con.addr, hndl);
 }
 
 void BLE::Client::CharInfo::writeDescr(esp_bt_uuid_t uuid, uint8_t* data, size_t len){

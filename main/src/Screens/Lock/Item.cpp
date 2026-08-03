@@ -76,9 +76,20 @@ Item::Item(lv_obj_t* parent, std::function<void()> dismiss) : LVSelectable(paren
 	}, LV_EVENT_DEFOCUSED, this);
 }
 
+Item::~Item(){
+	while(lv_obj_remove_event_cb(*this, nullptr)){}
+}
+
 void Item::update(const Notif& notif){
 	iPath = ::iconPath(notif);
 	lv_img_set_src(icon, iPath);
+
+	if(notif.category == Notif::Category::IncomingCall){
+		lv_label_set_text(label, "Incoming call");
+		lv_label_set_text_fmt(body, "%s (%s)", notif.title.c_str(), notif.message.c_str());
+
+		return;
+	}
 
 	lv_label_set_text(label, notif.title.c_str());
 

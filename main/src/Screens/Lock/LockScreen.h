@@ -10,6 +10,7 @@
 #include "Slider.h"
 #include "Devices/Input.h"
 #include "UIElements/ClockLabelBig.h"
+#include "UIElements/MediaElement.h"
 
 class LockScreen : public LVScreen {
 public:
@@ -33,28 +34,29 @@ private:
 	 * `-- item
 	 */
 
-	lv_obj_t* main;
+	lv_obj_t* main = nullptr;
 
-	lv_obj_t* mainTop;
+	lv_obj_t* mainTop = nullptr;
+	MediaElement* media = nullptr;
 
-	lv_obj_t* mainMid;
-	ClockLabelBig* clock;
-	lv_obj_t* date;
-	lv_obj_t* icons;
+	lv_obj_t* mainMid = nullptr;
+	ClockLabelBig* clock = nullptr;
+	lv_obj_t* date = nullptr;
+	lv_obj_t* icons = nullptr;
 
-	Slider* locker;
-	lv_obj_t* playing;
-	lv_obj_t* lock;
+	Slider* locker = nullptr;
+	lv_obj_t* playing = nullptr;
+	lv_obj_t* lock = nullptr;
 
-	lv_obj_t* rest;
+	lv_obj_t* rest = nullptr;
 
-	StatusBar* status;
+	StatusBar* status = nullptr;
 
 	Time& ts;
 	Phone& phone;
 	EventQueue queue;
 
-	static constexpr uint8_t MaxNotifs = 20;
+	static constexpr uint8_t MaxNotifs = Phone::MaxNotifs;
 	std::unordered_map<uint32_t, Item*> notifs;
 
 	struct NotifIcon {
@@ -74,6 +76,9 @@ private:
 	void notifAdd(const Notif& notif);
 	void notifRem(uint32_t id);
 	void notifsClear();
+
+	void mediaState(MediaState state);
+	void mediaInfo(const MediaInfo& info);
 
 	void addNotifIcon(const char* path);
 	void removeNotifIcon(const char* path);
