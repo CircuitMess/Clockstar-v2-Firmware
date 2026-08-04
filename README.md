@@ -78,3 +78,8 @@ esptool -c esp32s3 -b 921600 -p <PORT> write_flash 0 Clockstar-v2-Firmware.bin
 Alternatively, you can also do so using [CircuitBlocks](https://code.circuitmess.com/) by
 logging in, clicking the "Restore Firmware" button in the top-right corner, and following the
 on-screen instructions.
+
+---
+Copyright © 2026 CircuitMess
+
+Licensed under [MIT License](https://opensource.org/licenses/MIT).
