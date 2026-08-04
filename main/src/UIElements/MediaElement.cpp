@@ -168,9 +168,6 @@ void MediaElement::buildUI(){
 	lv_obj_set_flex_flow(*this, LV_FLEX_FLOW_COLUMN);
 	lv_obj_set_flex_align(*this, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-	/*lv_obj_set_style_border_width(*this, 1, 0);
-	lv_obj_set_style_border_opa(*this, LV_OPA_COVER, 0);
-	lv_obj_set_style_border_color(*this, lv_color_white(), 0);*/
 	lv_obj_set_style_bg_color(*this, lv_color_make(31,25,60), 0);
 	lv_obj_set_style_bg_opa(*this, LV_OPA_COVER, 0);
 
