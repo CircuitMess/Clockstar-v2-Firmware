@@ -28,6 +28,14 @@ void MenuItemAlt::setAltParams(const char* gifPathAlt, const char* labelPathAlt)
 	}
 }
 
+bool MenuItemAlt::alt(){
+	return isAlt;
+}
+
+void MenuItemAlt::restore(){
+	onDefocus();
+}
+
 void MenuItemAlt::onClick(){
 	if(isAlt){
 		setOrig();
